@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice Auditor Solution Design Diagram</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f9fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #5b6472;
+      --line: #d7dde6;
+      --accent: #1b6fb8;
+      --soft: #eef6fc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 24px;
+      line-height: 1.45;
+    }
+
+    main {
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      max-width: 980px;
+    }
+
+    .diagram-shell,
+    .notes {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .mermaid {
+      width: 100%;
+      min-height: 720px;
+    }
+
+    .notes {
+      margin-top: 18px;
+    }
+
+    .notes h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+    }
+
+    .notes ul {
+      margin: 0;
+      padding-left: 22px;
+    }
+
+    .notes li {
+      margin: 8px 0;
+    }
+
+    code {
+      background: var(--soft);
+      border: 1px solid #cfe0ee;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #134f84;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Invoice Auditor Solution Design Diagram</h1>
+    <p class="subtitle">
+      Current architecture from the codebase: LangGraph orchestrates the invoice audit workflow, MCP-decorated tools provide local or remote tool execution, Google ADK agents are exposed through the in-process A2A SDK registry, and Streamlit provides report review plus RAG Q&amp;A.
+    </p>
+
+    <section class="diagram-shell" aria-label="Solution design diagram">
+      <pre class="mermaid">
+flowchart TB
+  subgraph Runtime["Runtime Startup"]
+    START["start.sh"] --> ERP["Mock ERP API<br/>mock_erp.app<br/>port 8000"]
+    START --> MCPSRV["MCP Tool Server<br/>agents.mcp_server<br/>port 8100"]
+    START --> PIPE["Invoice Pipeline / Watcher<br/>lgflow.py"]
+    START --> UI["Streamlit UI<br/>ui/streamlit_app.py<br/>port 8501"]
+  end
+
+  subgraph Registration["Agent and Tool Registration"]
+    BOOT["register_agentic_components()"] --> TOOLS["MCP @mcp_tool registry<br/>agents/tools"]
+    BOOT --> BVA["BusinessValidationAgent<br/>Google ADK + A2A"]
+    BOOT --> IWA["InvoiceWatcherAgent<br/>Google ADK + A2A"]
+    BOOT --> RAGA["RAGAgent<br/>Google ADK + A2A"]
+    LGAGENT["LangGraphInvoiceAuditAgent<br/>FunctionA2AAgent"] --> A2A["LocalA2AClient<br/>AgentCards, skills, messages"]
+    BVA --> A2A
+    IWA --> A2A
+    RAGA --> A2A
+  end
+
+  subgraph Ingestion["Invoice Ingestion"]
+    INCOMING["data/incoming<br/>pdf, png, jpg, jpeg, docx"] --> WATCHTOOL["InvoiceWatcherTool<br/>local MCP tool"]
+    WATCHTOOL -->|A2A invoke| IWA
+    IWA -->|Watchdog callback| PROCESS["process_file(file_path)"]
+    DEMO["data/demo_incoming<br/>manual test files"] --> PROCESS
+  end
+
+  subgraph Pipeline["LangGraph Invoice Audit Workflow"]
+    PROCESS --> RUN["run_pipeline()"]
+    RUN --> EXTRACT["extract node<br/>DataHarvesterTool"]
+    EXTRACT --> EXTAGENT["ExtractorAgent<br/>Docling + pdfplumber + Camelot + EasyOCR"]
+    EXTAGENT --> TRANSLATE["translate node<br/>LangBridgeTool"]
+    TRANSLATE --> TRAGENT["TranslatorAgent"]
+    TRAGENT --> STRUCTURE["structure node<br/>StructuringAgent"]
+    STRUCTURE --> VALIDATE["validate node"]
+    VALIDATE --> COMPLETE["DataCompletenessCheckerTool<br/>InvoiceValidationAgent + rules.yaml"]
+    VALIDATE --> BIZTOOL["BusinessValidationTool"]
+    BIZTOOL -->|A2A invoke| BVA
+    BVA --> ERP
+    COMPLETE --> MERGE["Merged validation_report<br/>status + final_decision"]
+    BIZTOOL --> MERGE
+    MERGE --> RAW["save_raw node<br/>outputs/before_audit_json"]
+    RAW --> REPORT["report node<br/>InsightReporterTool"]
+    REPORT --> REPAGENT["ReportingAgent<br/>audit summary + HTML report"]
+    REPAGENT --> OUTREPORTS["outputs/reports<br/>JSON + HTML"]
+    OUTREPORTS --> INDEX["index node<br/>IndexingAgent"]
+    INDEX --> FAISS["vector_store/invoices_faiss<br/>BedrockEmbeddings + FAISS"]
+  end
+
+  subgraph MCP["MCP Execution Mode"]
+    TOOLS --> LOCAL["Default: local function calls"]
+    TOOLS --> REMOTE["When MCP_SERVER_URL is set:<br/>remote SDK Streamable HTTP calls"]
+    MCPSRV --> HEALTH["GET /health"]
+    MCPSRV --> SDKENDPOINT["POST /mcp<br/>initialize, tools/list, tools/call"]
+    MCPSRV --> COMPAT["GET /mcp/tools<br/>POST /mcp/tools/{tool}/call"]
+    REMOTE --> SDKENDPOINT
+    WATCHTOOL -.-> LOCALNOTE["remote disabled<br/>live callback stays local"]
+    LOCALNOTE -.-> LOCAL
+  end
+
+  subgraph ReviewAndRAG["Review, Feedback, and Q&amp;A"]
+    UI --> REVIEW["Report &amp; Review tab<br/>loads outputs/reports/*.json"]
+    REVIEW --> FEEDBACK["Auditor decision<br/>data/feedback/*_feedback.json"]
+    FEEDBACK --> FDBKIDX["IndexingAgent.index_feedback()"]
+    FDBKIDX --> FAISS
+    UI --> CHAT["Q&amp;A tab<br/>query_invoices(question)"]
+    CHAT --> GUARD["RAIGuardrail.validate_prompt()"]
+    GUARD -->|allowed| RAGA
+    GUARD -->|blocked| BLOCKED["guardrail_blocked response"]
+    RAGA --> RAGPIPE["RAGPipeline"]
+    RAGPIPE --> RETRIEVE["RetrievalAgent<br/>FAISS similarity search"]
+    RETRIEVE --> FAISS
+    RETRIEVE --> AUGMENT["AugmentationAgent<br/>hybrid rerank + diversity"]
+    AUGMENT --> GENERATE["GenerationAgent<br/>LiteLLM Bedrock model"]
+    GENERATE --> REFLECT["ReflectionAgent<br/>LiteLLM evaluation"]
+    REFLECT --> ANSWER["answer, evaluation, documents"]
+  end
+
+  subgraph Observability["Observability and Safety"]
+    TRACE["LangFuseTracer<br/>agents/observability.py"] -.-> EXTRACT
+    TRACE -.-> TRANSLATE
+    TRACE -.-> VALIDATE
+    TRACE -.-> REPORT
+    TRACE -.-> INDEX
+    TRACE -.-> A2A
+    RAI["RAIGuardrail.enforce()"] -.-> TRANSLATE
+    RAI -.-> COMPLETE
+    RAI -.-> BIZTOOL
+    RAI -.-> REPORT
+  end
+      </pre>
+    </section>
+
+    <section class="notes">
+      <h2>Current Integration Notes</h2>
+      <ul>
+        <li><strong>LangGraph</strong> owns the processing graph in <code>lgflow.py</code>: extract, translate, structure, validate, save raw JSON, report, and index.</li>
+        <li><strong>MCP tools</strong> are Python functions registered with <code>@mcp_tool</code>. By default they run locally; when <code>MCP_SERVER_URL</code> is configured, remote-enabled tools call the official MCP SDK server mounted at <code>/mcp</code>.</li>
+        <li><strong>InvoiceWatcherTool</strong> is intentionally local-only because it passes a live Python callback to the Watchdog monitor.</li>
+        <li><strong>A2A</strong> is implemented by <code>LocalA2AClient</code> using A2A SDK AgentCards, skills, messages, and JSON-compatible payloads. It registers the LangGraph workflow agent plus Google ADK watcher, business validation, and RAG agents.</li>
+        <li><strong>Business validation</strong> calls the Google ADK <code>BusinessValidationAgent</code> over A2A, then checks PO and vendor records through the mock ERP FastAPI service.</li>
+        <li><strong>RAG Q&amp;A</strong> is reached from Streamlit through <code>query_invoices()</code>, applies prompt guardrails, invokes <code>RAGAgent</code>, retrieves from FAISS, reranks context, generates an answer with LiteLLM, and returns evaluation metrics.</li>
+        <li><strong>Human feedback</strong> from the Streamlit review tab is saved under <code>data/feedback</code> and indexed back into the FAISS store for later Q&amp;A.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      flowchart: { curve: "basis", htmlLabels: true },
+      themeVariables: {
+        primaryColor: "#eef6fc",
+        primaryTextColor: "#172033",
+        primaryBorderColor: "#7aa9cc",
+        lineColor: "#5b6472",
+        secondaryColor: "#f8f1e7",
+        tertiaryColor: "#eef8ef",
+        fontFamily: "Arial, Helvetica, sans-serif"
+      }
+    });
+  </script>
+</body>
+</html>

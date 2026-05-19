@@ -1,0 +1,58 @@
+# Core / Utilities
+python-dotenv
+pyyaml
+requests
+rich
+jinja2
+python-dateutil
+numpy
+grandalf
+
+# PDF & Document Processing
+pdfplumber
+camelot-py[cv]
+python-docx
+
+# Image & OCR
+docling
+Pillow
+easyocr
+torch
+torchvision
+
+# Translation (Hugging Face)
+transformers
+sentencepiece
+
+# Language Detection
+langdetect
+
+# LangChain Ecosystem
+langchain
+langchain-core
+langchain-community
+langchain-aws
+langchain-classic
+langchain-text-splitters
+langgraph
+faiss-cpu
+
+# Agent Frameworks / Protocols
+google-adk
+a2a-sdk==0.3.26
+
+# LiteLLM (LLM abstraction)
+litellm
+langfuse
+
+# API / Web Server
+fastapi
+starlette
+uvicorn
+mcp[cli]
+
+# Streamlit UI
+streamlit
+
+# File Watcher
+watchdog

@@ -1,0 +1,12 @@
+* text=auto
+*.py text
+*.md text
+*.yml text
+*.yaml text
+*.json text
+*.sh text eol=lf
+
+.venv/ export-ignore
+logs/ export-ignore
+outputs/ export-ignore
+vector_store/ export-ignore

@@ -1,0 +1,10 @@
+.venv/
+.uv-cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+.env
+outputs/
+logs/
+vector_store/
+data/feedback/

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Audit LTRP - Project Overview</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #5b667a;
+      --line: #d8dee9;
+      --soft: #f5f7fb;
+      --panel: #ffffff;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --good: #047857;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--soft);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.58;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 32px; }
+    .section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 22px;
+      padding: 26px;
+      box-shadow: 0 12px 34px rgba(39, 52, 86, 0.06);
+    }
+    h1, h2, h3 { line-height: 1.2; margin: 0 0 14px; }
+    h1 { font-size: 2.2rem; border-bottom: 4px solid var(--accent); padding-bottom: 14px; }
+    h2 { font-size: 1.45rem; margin-top: 4px; }
+    h3 { font-size: 1.05rem; margin-top: 22px; color: #24324a; }
+    p { margin: 0 0 12px; }
+    ul, ol { margin-top: 8px; }
+    li { margin: 4px 0; }
+    code {
+      background: #eef2f7;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 0.92em;
+    }
+    pre {
+      background: #0f172a;
+      color: #e5e7eb;
+      border-radius: 8px;
+      overflow-x: auto;
+      padding: 16px;
+      line-height: 1.45;
+    }
+    pre code { background: transparent; border: 0; color: inherit; padding: 0; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0 6px; font-size: 0.95rem; }
+    th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+    th { background: #edf4ff; color: #1f2f4d; }
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      background: var(--accent);
+      color: white;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 14px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .mini {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: #fbfcff;
+    }
+    .mini strong { display: block; margin-bottom: 4px; }
+    .muted { color: var(--muted); }
+    .ok { color: var(--good); font-weight: 700; }
+    .warn { color: var(--warn); font-weight: 700; }
+    .bad { color: var(--bad); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="section">
+      <h1>Invoice Audit LTRP - Project Overview</h1>
+      <p>This document explains the current implementation of the Invoice Auditor AI System for a new developer, reviewer, or project teammate. It covers the runtime entry points, imports, architecture workflow, state shape, agent responsibilities, data folders, and how to run the stack.</p>
+      <p><span class="badge">Current implementation</span> May 2026</p>
+      <div class="callout">
+        <strong>Most important file:</strong> <code>lgflow.py</code> is the active pipeline entry point. <code>main.py</code> only prints a placeholder message and is not the real application runtime.
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>1. What This Project Does</h2>
+      <p>The project audits invoices from local files. It watches an incoming folder, extracts invoice content, translates non-English text, structures the invoice into JSON, validates it against internal rules and mock ERP data, generates audit reports, indexes the invoice for semantic search, and lets users review results through Streamlit.</p>
+      <div class="grid">
+        <div class="mini"><strong>Input</strong><span class="muted">PDF, image, or DOCX invoice in <code>data/incoming/</code>.</span></div>
+        <div class="mini"><strong>Processing</strong><span class="muted">LangGraph nodes call MCP tools and local agents.</span></div>
+        <div class="mini"><strong>Validation</strong><span class="muted">Rules from <code>config/rules.yaml</code> plus mock ERP checks.</span></div>
+        <div class="mini"><strong>Output</strong><span class="muted">JSON and HTML reports under <code>outputs/</code>, FAISS index under <code>vector_store/</code>.</span></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>2. Runtime Entry Points</h2>
+      <table>
+        <tr><th>File or command</th><th>Purpose</th><th>Notes</th></tr>
+        <tr><td><code>./start.sh</code></td><td>Starts the full demo stack.</td><td>Creates directories, starts mock ERP, MCP server, invoice watcher pipeline, and Streamlit UI.</td></tr>
+        <tr><td><code>lgflow.py</code></td><td>Main application runtime and LangGraph orchestration.</td><td>Defines graph nodes, starts the file watcher, registers A2A agents, exposes RAG query helpers for the UI.</td></tr>
+        <tr><td><code>agents/mcp_server.py</code></td><td>ASGI entry point for MCP tool hosting.</td><td>Run with <code>uvicorn agents.mcp_server:app --host 0.0.0.0 --port 8100</code>.</td></tr>
+        <tr><td><code>mock_erp/app.py</code></td><td>Mock ERP FastAPI backend.</td><td>Serves purchase orders, vendors, and items from JSON files.</td></tr>
+        <tr><td><code>ui/streamlit_app.py</code></td><td>User interface.</td><td>Displays reports, captures human feedback, and provides invoice Q&amp;A.</td></tr>
+        <tr><td><code>main.py</code></td><td>Placeholder only.</td><td>Not used by the implemented invoice workflow.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>3. High-Level Architecture</h2>
+      <p>The implementation combines four coordination patterns:</p>
+      <ul>
+        <li><strong>LangGraph</strong> controls the invoice processing state machine in <code>lgflow.py</code>.</li>
+        <li><strong>MCP tools</strong> wrap reusable capabilities such as extraction, translation, validation, reporting, and file watching.</li>
+        <li><strong>A2A agent cards/messages</strong> provide an in-process directory for Google ADK-style agents and the LangGraph workflow agent.</li>
+        <li><strong>RAG</strong> indexes processed invoices and user feedback into FAISS so the UI can answer invoice questions.</li>
+      </ul>
+      <pre><code>data/incoming file
+  -> InvoiceWatcherTool / InvoiceWatcherAgent
+  -> run_pipeline(file_path)
+  -> LangGraph:
+       extract -> translate -> structure -> validate -> save_raw -> report -> index
+  -> outputs/before_audit_json
+  -> outputs/reports
+  -> vector_store/invoices_faiss
+  -> Streamlit review and Q&amp;A</code></pre>
+    </section>
+
+    <section class="section">
+      <h2>4. Project Folder Map</h2>
+      <table>
+        <tr><th>Path</th><th>Role</th></tr>
+        <tr><td><code>agents/</code></td><td>All domain agents, tool wrappers, A2A helpers, MCP helpers, RAG modules, guardrails, and observability.</td></tr>
+        <tr><td><code>agents/tools/</code></td><td>MCP-decorated functions called by the LangGraph nodes.</td></tr>
+        <tr><td><code>agents/google_adk/</code></td><td>Google ADK-backed A2A adapters for business validation, invoice watching, and RAG.</td></tr>
+        <tr><td><code>agents/rag_agents/</code></td><td>Indexing, retrieval, augmentation, generation, and reflection evaluation for invoice Q&amp;A.</td></tr>
+        <tr><td><code>agents/core/initstate.py</code></td><td>Typed state contract passed through the LangGraph pipeline.</td></tr>
+        <tr><td><code>config/</code></td><td>Validation rules and logger setup.</td></tr>
+        <tr><td><code>data/demo_incoming/</code></td><td>Sample invoices and matching metadata files for demos.</td></tr>
+        <tr><td><code>data/incoming/</code></td><td>Runtime drop folder watched by the application. Created by <code>start.sh</code>.</td></tr>
+        <tr><td><code>data/feedback/</code></td><td>Human review feedback saved by the Streamlit UI. Created on demand.</td></tr>
+        <tr><td><code>mock_erp/</code></td><td>FastAPI mock ERP service and its JSON source data.</td></tr>
+        <tr><td><code>outputs/before_audit_json/</code></td><td>Pipeline state saved after validation and before report generation.</td></tr>
+        <tr><td><code>outputs/reports/</code></td><td>Final report JSON and deterministic HTML audit reports.</td></tr>
+        <tr><td><code>vector_store/invoices_faiss/</code></td><td>FAISS vector index for processed invoices and human feedback.</td></tr>
+        <tr><td><code>logs/</code></td><td>Per-run rotating application and UI logs. Created by logger setup.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>5. Import Files and Why They Exist</h2>
+      <p>This section maps the important local modules imported by the running application. New developers should read these files in roughly this order.</p>
+
+      <h3>Main Runtime Imports in <code>lgflow.py</code></h3>
+      <table>
+        <tr><th>Import</th><th>Used for</th></tr>
+        <tr><td><code>warnings</code>, <code>os</code>, <code>json</code>, <code>Path</code>, <code>datetime</code></td><td>Runtime housekeeping, path handling, report file naming, and JSON state persistence.</td></tr>
+        <tr><td><code>dotenv.load_dotenv</code></td><td>Loads <code>.env</code> settings such as <code>ERP_BASE_URL</code>, <code>MCP_SERVER_URL</code>, and LangFuse keys.</td></tr>
+        <tr><td><code>langgraph.graph.StateGraph</code>, <code>END</code></td><td>Builds and terminates the invoice processing workflow.</td></tr>
+        <tr><td><code>config.logger.get_logger</code></td><td>Creates rotating log files and console logs.</td></tr>
+        <tr><td><code>agents.core.initstate.InvoiceState</code></td><td>Typed dictionary contract for pipeline state.</td></tr>
+        <tr><td><code>agents.monitor_agent.load_metadata</code></td><td>Loads optional sidecar metadata files such as <code>INV_EN_001.meta.json</code>.</td></tr>
+        <tr><td><code>agents.rag_agents.indexing_agent.IndexingAgent</code></td><td>Indexes invoice text and audit summary into FAISS after reporting.</td></tr>
+        <tr><td><code>agents.structuring_agent.StructuringAgent</code></td><td>Uses an LLM prompt to convert translated text into normalized invoice JSON.</td></tr>
+        <tr><td><code>agents.invoice_validation_agent.load_rules</code></td><td>Loads YAML rules for final decision logic and validation thresholds.</td></tr>
+        <tr><td><code>agents.reporting_agent.ReportingAgent</code></td><td>Creates audit summaries and final HTML reports.</td></tr>
+        <tr><td><code>agents.ag2ag</code></td><td>Registers the LangGraph workflow as an A2A agent and exposes agent discovery.</td></tr>
+        <tr><td><code>agents.mcp</code></td><td>Lists tools and connects the global tracer to MCP tool calls.</td></tr>
+        <tr><td><code>agents.bootstrap.register_agentic_components</code></td><td>Imports tool modules and registers Google ADK A2A agents.</td></tr>
+        <tr><td><code>agents.observability</code></td><td>LangFuse tracing context manager and trace event logging.</td></tr>
+        <tr><td><code>agents.rai_guardrails.RAIGuardrail</code></td><td>Validates user RAG prompts and generated tool outputs for unsafe patterns.</td></tr>
+        <tr><td><code>agents.tools.*</code></td><td>Callable MCP tool facades used by graph nodes.</td></tr>
+      </table>
+
+      <h3>Agent and Tool Modules</h3>
+      <table>
+        <tr><th>File</th><th>Important imports</th><th>Explanation</th></tr>
+        <tr><td><code>agents/extractor_agent.py</code></td><td><code>pdfplumber</code>, <code>easyocr</code>, <code>torch</code>, optional <code>docling</code>, optional <code>camelot</code>, optional <code>python-docx</code></td><td>Extracts text and tables from PDFs, images, and DOCX files. Docling is attempted first when installed, then fallback extractors run.</td></tr>
+        <tr><td><code>agents/translation_agent.py</code></td><td><code>langdetect</code>, <code>transformers</code>, <code>torch</code></td><td>Detects language, cleans extraction artifacts, and translates non-English text with Helsinki-NLP MarianMT models when confidence is high enough.</td></tr>
+        <tr><td><code>agents/structuring_agent.py</code></td><td><code>ChatBedrockConverse</code>, <code>PromptTemplate</code>, <code>StrOutputParser</code>, <code>STRUCTURING_PROMPT</code></td><td>Calls Amazon Bedrock through LangChain AWS to produce structured invoice JSON.</td></tr>
+        <tr><td><code>agents/invoice_validation_agent.py</code></td><td><code>yaml</code>, <code>re</code>, <code>datetime</code>, <code>dateutil.parser</code></td><td>Loads rules, normalizes amounts/dates/currency, checks required fields, data types, totals, taxes, and line item consistency.</td></tr>
+        <tr><td><code>agents/business_validation_agent.py</code></td><td><code>requests</code>, <code>dotenv.load_dotenv</code></td><td>Calls the mock ERP API to compare PO, vendor, currency, quantity, price, and tax data.</td></tr>
+        <tr><td><code>agents/reporting_agent.py</code></td><td><code>jinja2.Template</code>, <code>ChatBedrockConverse</code>, <code>PromptTemplate</code>, <code>StrOutputParser</code></td><td>Generates an LLM audit summary when available, falls back to deterministic summary, and writes an HTML report.</td></tr>
+        <tr><td><code>agents/monitor_agent.py</code></td><td><code>watchdog</code>, <code>Path</code>, <code>time</code></td><td>Watches <code>data/incoming/</code>, waits for file writes to finish, then calls the pipeline callback.</td></tr>
+        <tr><td><code>agents/tools/*.py</code></td><td><code>mcp_tool</code>, <code>emit_trace_event</code>, domain agents, <code>RAIGuardrail</code></td><td>Expose tool functions such as <code>DataHarvesterTool</code>, <code>LangBridgeTool</code>, <code>DataCompletenessCheckerTool</code>, <code>BusinessValidationTool</code>, <code>InsightReporterTool</code>, and <code>InvoiceWatcherTool</code>.</td></tr>
+      </table>
+
+      <h3>Protocol, UI, and Service Modules</h3>
+      <table>
+        <tr><th>File</th><th>Important imports</th><th>Explanation</th></tr>
+        <tr><td><code>agents/mcp.py</code></td><td><code>dataclass</code>, <code>functools</code>, <code>os</code></td><td>Defines the <code>@mcp_tool</code> decorator, local/remote dispatch logic, and registered tool registry.</td></tr>
+        <tr><td><code>agents/mcp_sdk.py</code></td><td><code>mcp.ClientSession</code>, <code>streamable_http_client</code>, <code>FastMCP</code></td><td>Bridges local <code>@mcp_tool</code> functions to the official MCP SDK server/client.</td></tr>
+        <tr><td><code>agents/mcp_server.py</code></td><td><code>Starlette</code>, <code>Route</code>, <code>Mount</code>, <code>JSONResponse</code></td><td>Hosts health, compatibility tool endpoints, and the SDK Streamable HTTP MCP app at <code>/mcp</code>.</td></tr>
+        <tr><td><code>agents/ag2ag.py</code></td><td><code>a2a.types</code>, <code>uuid</code>, <code>json</code></td><td>Creates local A2A agent cards, skills, messages, payload conversion, discovery, and in-process invocation.</td></tr>
+        <tr><td><code>agents/google_adk/*.py</code></td><td><code>google.adk.agents.Agent</code>, <code>a2a.types.Message</code></td><td>Wraps Google ADK agents behind the local A2A interface.</td></tr>
+        <tr><td><code>agents/rag_agents/*.py</code></td><td><code>FAISS</code>, <code>BedrockEmbeddings</code>, <code>Document</code>, <code>litellm</code>, <code>numpy</code></td><td>Indexes processed content, retrieves relevant chunks, reranks them, generates answers, and evaluates responses.</td></tr>
+        <tr><td><code>ui/streamlit_app.py</code></td><td><code>streamlit</code>, <code>lgflow.query_invoices</code>, <code>IndexingAgent</code></td><td>Displays invoice reports, stores human decisions, indexes feedback, and runs RAG Q&amp;A.</td></tr>
+        <tr><td><code>mock_erp/app.py</code></td><td><code>FastAPI</code>, <code>HTTPException</code>, <code>json</code>, <code>Path</code></td><td>Loads PO, SKU, and vendor JSON data and serves lookup endpoints used by business validation.</td></tr>
+        <tr><td><code>config/logger.py</code></td><td><code>logging</code>, <code>RotatingFileHandler</code></td><td>Creates run-specific log files in <code>logs/</code> and console output.</td></tr>
+        <tr><td><code>agents/observability.py</code></td><td><code>langfuse</code> when installed/configured</td><td>Provides trace spans. If LangFuse keys are missing, tracing safely becomes local logging only.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>6. External Dependencies</h2>
+      <p>Dependencies are declared in both <code>pyproject.toml</code> and <code>requirements.txt</code>. The table below explains why the important packages are present.</p>
+      <table>
+        <tr><th>Dependency</th><th>Used by</th><th>Purpose</th></tr>
+        <tr><td><code>python-dotenv</code></td><td>Runtime, services</td><td>Loads local environment variables from <code>.env</code>.</td></tr>
+        <tr><td><code>pyyaml</code></td><td>Validation</td><td>Reads <code>config/rules.yaml</code>.</td></tr>
+        <tr><td><code>requests</code></td><td>Business validation</td><td>Calls the mock ERP API.</td></tr>
+        <tr><td><code>pdfplumber</code>, <code>camelot-py[cv]</code>, <code>python-docx</code></td><td>Extraction</td><td>Extract text and tables from PDFs and DOCX files.</td></tr>
+        <tr><td><code>docling</code>, <code>easyocr</code>, <code>Pillow</code>, <code>torch</code>, <code>torchvision</code></td><td>Extraction and OCR</td><td>Document conversion and OCR for image or scanned invoices.</td></tr>
+        <tr><td><code>langdetect</code>, <code>transformers</code>, <code>sentencepiece</code></td><td>Translation</td><td>Language detection and MarianMT translation model support.</td></tr>
+        <tr><td><code>langgraph</code></td><td>Pipeline</td><td>State graph orchestration.</td></tr>
+        <tr><td><code>langchain-aws</code>, <code>langchain-core</code>, <code>langchain-community</code>, <code>langchain-classic</code>, <code>langchain-text-splitters</code></td><td>Structuring, reporting, RAG</td><td>Bedrock chat models, prompt chains, text splitting, embeddings, and FAISS integration.</td></tr>
+        <tr><td><code>faiss-cpu</code>, <code>numpy</code></td><td>RAG</td><td>Vector index storage and similarity/evaluation calculations.</td></tr>
+        <tr><td><code>litellm</code></td><td>RAG generation and reflection</td><td>Calls the configured Bedrock model through a common completion interface.</td></tr>
+        <tr><td><code>google-adk</code>, <code>a2a-sdk</code>, <code>mcp[cli]</code></td><td>Agent protocols</td><td>Google ADK agent objects, A2A message/card types, and official MCP SDK support.</td></tr>
+        <tr><td><code>fastapi</code>, <code>starlette</code>, <code>uvicorn</code></td><td>Services</td><td>Mock ERP API and MCP ASGI server hosting.</td></tr>
+        <tr><td><code>streamlit</code></td><td>UI</td><td>Report review and Q&amp;A dashboard.</td></tr>
+        <tr><td><code>watchdog</code></td><td>File monitoring</td><td>Detects new invoices dropped into <code>data/incoming/</code>.</td></tr>
+        <tr><td><code>jinja2</code></td><td>Reporting</td><td>Renders deterministic HTML audit reports.</td></tr>
+        <tr><td><code>langfuse</code></td><td>Observability</td><td>Optional external tracing when credentials are configured.</td></tr>
+        <tr><td><code>rich</code>, <code>grandalf</code></td><td>Developer output</td><td>Pretty console output and LangGraph ASCII graph drawing.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>7. Pipeline State</h2>
+      <p>The LangGraph workflow passes one mutable <code>InvoiceState</code> dictionary from node to node. It is defined in <code>agents/core/initstate.py</code>.</p>
+      <pre><code>{
+  "file_path": "data/incoming/example.pdf",
+  "metadata": {},
+  "raw_text": "",
+  "tables": [],
+  "structured_data": {},
+  "translated_text": "",
+  "original_language": "",
+  "translation_confidence": 1.0,
+  "invoice_validation": {},
+  "business_validation": {},
+  "validation_report": {},
+  "audit_summary": {},
+  "status": "started",
+  "error": null
+}</code></pre>
+      <p>Some agents add extra keys as they work, for example <code>cleaned_text</code> or <code>extracted_data</code>. The saved JSON report is the best source of truth for what a completed state looks like.</p>
+    </section>
+
+    <section class="section">
+      <h2>8. End-to-End Workflow</h2>
+      <ol>
+        <li><strong>Startup:</strong> <code>start.sh</code> starts the mock ERP API on port <code>8000</code>, MCP server on port <code>8100</code>, pipeline watcher through <code>lgflow.py</code>, and Streamlit on port <code>8501</code>.</li>
+        <li><strong>Component registration:</strong> <code>lgflow.py</code> calls <code>register_agentic_components()</code>, which imports tool modules and registers Google ADK A2A agents.</li>
+        <li><strong>File watch:</strong> <code>InvoiceWatcherTool</code> starts <code>InvoiceWatcherAgent</code>, which runs <code>MonitorAgent</code> in a background thread.</li>
+        <li><strong>File detected:</strong> A supported file extension arrives in <code>data/incoming/</code>. The watcher waits until the file size is stable, then calls <code>process_file()</code>.</li>
+        <li><strong>State initialized:</strong> <code>run_pipeline()</code> creates an <code>InvoiceState</code>, including optional metadata loaded from a matching <code>.meta.json</code> file.</li>
+        <li><strong>LangGraph executes:</strong> The compiled graph runs sequential nodes: <code>extract</code>, <code>translate</code>, <code>structure</code>, <code>validate</code>, <code>save_raw</code>, <code>report</code>, and <code>index</code>.</li>
+        <li><strong>Reports saved:</strong> Raw state JSON is saved to <code>outputs/before_audit_json/</code>; final report JSON and HTML are saved to <code>outputs/reports/</code>.</li>
+        <li><strong>Search index updated:</strong> <code>IndexingAgent</code> chunks translated invoice text plus audit summary and writes or updates the FAISS store.</li>
+        <li><strong>UI review:</strong> Streamlit lists report JSON files, shows invoice details, captures human feedback, and indexes that feedback for Q&amp;A.</li>
+      </ol>
+    </section>
+
+    <section class="section">
+      <h2>9. LangGraph Nodes</h2>
+      <table>
+        <tr><th>Node</th><th>Function</th><th>What happens</th></tr>
+        <tr><td><code>extract</code></td><td><code>extractor_node()</code></td><td>Calls <code>DataHarvesterTool</code>, which runs <code>ExtractorAgent</code>. Updates <code>raw_text</code>, <code>tables</code>, <code>extracted_data</code>, and <code>status</code>.</td></tr>
+        <tr><td><code>translate</code></td><td><code>translator_node()</code></td><td>Calls <code>LangBridgeTool</code>, which runs <code>TranslatorAgent</code>. Updates <code>cleaned_text</code>, <code>translated_text</code>, <code>original_language</code>, and <code>translation_confidence</code>.</td></tr>
+        <tr><td><code>structure</code></td><td><code>structuring_node()</code></td><td>Runs <code>StructuringAgent</code> with <code>STRUCTURING_PROMPT</code>. Produces <code>structured_data</code>.</td></tr>
+        <tr><td><code>validate</code></td><td><code>validation_node()</code></td><td>Runs invoice validation and business validation, merges reports, computes final status and <code>final_decision</code>.</td></tr>
+        <tr><td><code>save_raw</code></td><td><code>save_raw_node()</code></td><td>Saves current state to <code>outputs/before_audit_json/</code>.</td></tr>
+        <tr><td><code>report</code></td><td><code>reporting_node()</code></td><td>Runs <code>InsightReporterTool</code>, saves final JSON report, and writes HTML using <code>ReportingAgent</code>.</td></tr>
+        <tr><td><code>index</code></td><td><code>indexing_node()</code></td><td>Runs <code>IndexingAgent.index_invoice()</code> and sets status to <code>indexed</code>.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>10. MCP Tool Flow</h2>
+      <p>Each MCP tool is a normal Python function decorated with <code>@mcp_tool</code>. The decorator registers metadata and returns a wrapper. When <code>MCP_SERVER_URL</code> is configured, remote-enabled tools try to call the MCP server; if remote invocation fails, the wrapper logs a warning and falls back to local execution.</p>
+      <table>
+        <tr><th>Tool</th><th>Remote?</th><th>Backed by</th><th>Purpose</th></tr>
+        <tr><td><code>DataHarvesterTool</code></td><td><span class="ok">Yes</span></td><td><code>ExtractorAgent</code></td><td>Extract invoice text and tables.</td></tr>
+        <tr><td><code>LangBridgeTool</code></td><td><span class="ok">Yes</span></td><td><code>TranslatorAgent</code></td><td>Clean and translate invoice text.</td></tr>
+        <tr><td><code>DataCompletenessCheckerTool</code></td><td><span class="ok">Yes</span></td><td><code>InvoiceValidationAgent</code></td><td>Validate required data, types, totals, tax, and line items.</td></tr>
+        <tr><td><code>BusinessValidationTool</code></td><td><span class="ok">Yes</span></td><td><code>BusinessValidationAgent</code> through A2A</td><td>Cross-check invoice data against mock ERP records.</td></tr>
+        <tr><td><code>InsightReporterTool</code></td><td><span class="ok">Yes</span></td><td><code>ReportingAgent</code></td><td>Generate audit summary and recommendation data.</td></tr>
+        <tr><td><code>InvoiceWatcherTool</code></td><td><span class="warn">No</span></td><td><code>InvoiceWatcherAgent</code></td><td>Starts the filesystem watcher. It is local because it passes a live Python callback, which cannot be serialized for remote MCP calls.</td></tr>
+      </table>
+      <p>The MCP server exposes <code>GET /health</code>, <code>POST /mcp</code>, <code>GET /mcp/tools</code>, and <code>POST /mcp/tools/{tool_name}/call</code>.</p>
+    </section>
+
+    <section class="section">
+      <h2>11. A2A and Google ADK Agents</h2>
+      <p><code>agents/ag2ag.py</code> implements a local in-process A2A directory. It uses A2A SDK types for <code>AgentCard</code>, <code>AgentSkill</code>, and <code>Message</code>, but invocation stays inside the same Python process.</p>
+      <table>
+        <tr><th>Agent</th><th>Framework label</th><th>Registered by</th><th>Purpose</th></tr>
+        <tr><td><code>LangGraphInvoiceAuditAgent</code></td><td><code>langgraph</code></td><td><code>lgflow.py</code></td><td>Wraps <code>run_pipeline()</code> as an A2A-invokable workflow.</td></tr>
+        <tr><td><code>BusinessValidationAgent</code></td><td><code>google_adk</code></td><td><code>agents/bootstrap.py</code></td><td>Runs ERP validation through <code>BusinessValidationAgent.validate()</code>.</td></tr>
+        <tr><td><code>InvoiceWatcherAgent</code></td><td><code>google_adk</code></td><td><code>agents/bootstrap.py</code></td><td>Starts <code>MonitorAgent</code> on a daemon thread.</td></tr>
+        <tr><td><code>RAGAgent</code></td><td><code>google_adk</code></td><td><code>agents/bootstrap.py</code></td><td>Answers invoice questions using <code>RAGPipeline</code>.</td></tr>
+      </table>
+      <p>The Streamlit UI calls <code>discover_agents_and_tools()</code> to show registered MCP tools and A2A agent cards.</p>
+    </section>
+
+    <section class="section">
+      <h2>12. Validation Rules and Decisions</h2>
+      <p><code>config/rules.yaml</code> drives validation. It defines required header fields, required line item fields, expected data types, accepted currencies, symbol mapping, tolerance thresholds, and auto-approval confidence threshold.</p>
+      <table>
+        <tr><th>Validation layer</th><th>Checks</th><th>Status behavior</th></tr>
+        <tr><td>Invoice validation</td><td>Required fields, data types, total math, tax math, invalid quantities and prices.</td><td>Errors reject; warnings flag.</td></tr>
+        <tr><td>Business validation</td><td>PO existence, vendor existence, item codes, quantity, unit price, tax, currency, and vendor name.</td><td>Uses priority: <code>approved</code> &lt; <code>flagged</code> &lt; <code>manual_review</code> &lt; <code>rejected</code>.</td></tr>
+        <tr><td>Final decision</td><td>Merged invoice and business reports plus translation confidence.</td><td>Approved only when status is approved and confidence meets <code>auto_approve_confidence_threshold</code>; otherwise manual review.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>13. RAG Workflow</h2>
+      <p>RAG is used after invoices are indexed. It supports the Q&amp;A tab in Streamlit.</p>
+      <pre><code>Indexing:
+  translated invoice text + audit summary
+  -> RecursiveCharacterTextSplitter
+  -> BedrockEmbeddings
+  -> FAISS vector_store/invoices_faiss
+
+Query:
+  user question
+  -> RAIGuardrail.validate_prompt()
+  -> A2A invoke RAGAgent
+  -> RetrievalAgent.similarity_search()
+  -> AugmentationAgent rerank/diversify
+  -> GenerationAgent answer with LiteLLM
+  -> ReflectionAgent evaluate answer
+  -> Streamlit displays answer and metrics</code></pre>
+      <p>Human review feedback from the UI is also indexed with metadata <code>type: feedback</code>, so future answers can include manual approval notes.</p>
+    </section>
+
+    <section class="section">
+      <h2>14. Mock ERP Service</h2>
+      <p>The mock ERP API loads JSON data from <code>mock_erp/data/</code>. It is used by <code>BusinessValidationAgent</code> through <code>ERP_BASE_URL</code>.</p>
+      <table>
+        <tr><th>Endpoint</th><th>Purpose</th></tr>
+        <tr><td><code>GET /</code></td><td>Health check.</td></tr>
+        <tr><td><code>GET /po/{po_number}</code></td><td>Returns a purchase order enriched with SKU master fields.</td></tr>
+        <tr><td><code>GET /vendor_id/{vendor_id}</code></td><td>Looks up vendor by ID.</td></tr>
+        <tr><td><code>GET /vendor_name/{vendor_name}</code></td><td>Looks up vendor by name. This is what business validation currently calls.</td></tr>
+        <tr><td><code>GET /po</code>, <code>GET /vendor</code>, <code>GET /items</code></td><td>List all mock records for debugging.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>15. Streamlit UI Workflow</h2>
+      <ul>
+        <li><strong>Report &amp; Review tab:</strong> reads JSON report files from <code>outputs/reports/</code>, displays vendor, invoice header, line items, errors, warnings, AI decision, and optional human decision.</li>
+        <li><strong>Auditor Decision form:</strong> saves feedback to <code>data/feedback/</code> and calls <code>IndexingAgent.index_feedback()</code>.</li>
+        <li><strong>Q&amp;A tab:</strong> sends chat questions to <code>lgflow.query_invoices()</code>, which applies guardrails and invokes <code>RAGAgent</code>.</li>
+        <li><strong>Discovery expander:</strong> shows registered tools and A2A agents from <code>discover_agents_and_tools()</code>.</li>
+      </ul>
+    </section>
+
+    <section class="section">
+      <h2>16. Configuration and Environment</h2>
+      <table>
+        <tr><th>Setting</th><th>Typical value</th><th>Used by</th></tr>
+        <tr><td><code>ERP_BASE_URL</code></td><td><code>http://localhost:8000</code></td><td>Business validation.</td></tr>
+        <tr><td><code>MCP_SERVER_URL</code></td><td><code>http://localhost:8100/mcp</code></td><td>MCP tool wrappers for remote dispatch.</td></tr>
+        <tr><td><code>MCP_SERVER_MODE</code></td><td><code>server</code></td><td>Prevents the MCP server from recursively calling itself remotely.</td></tr>
+        <tr><td><code>LANGFUSE_SECRET_KEY</code>, <code>LANGFUSE_PUBLIC_KEY</code>, <code>LANGFUSE_BASE_URL</code></td><td>LangFuse project credentials</td><td>Optional tracing through <code>LangFuseTracer</code>.</td></tr>
+        <tr><td>AWS/Bedrock credentials</td><td>Environment or AWS profile</td><td>Structuring, reporting, embeddings, RAG generation, and reflection.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>17. How to Run</h2>
+      <p>Install dependencies in a virtual environment, configure <code>.env</code>, and start the stack.</p>
+      <pre><code>python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+./start.sh</code></pre>
+      <p>Manual component startup:</p>
+      <pre><code>source .venv/bin/activate
+uvicorn mock_erp.app:app --reload --host 0.0.0.0 --port 8000
+
+source .venv/bin/activate
+MCP_SERVER_MODE=server uvicorn agents.mcp_server:app --host 0.0.0.0 --port 8100
+
+source .venv/bin/activate
+MCP_SERVER_URL=http://localhost:8100/mcp python lgflow.py
+
+source .venv/bin/activate
+streamlit run ui/streamlit_app.py --server.port 8501</code></pre>
+      <p>After startup, copy or move invoices into <code>data/incoming/</code>. The demo invoices live in <code>data/demo_incoming/</code>.</p>
+    </section>
+
+    <section class="section">
+      <h2>18. Extending the Project</h2>
+      <ol>
+        <li><strong>Add a validation rule:</strong> edit <code>config/rules.yaml</code>, then update <code>InvoiceValidationAgent</code> or <code>BusinessValidationAgent</code> if new logic is required.</li>
+        <li><strong>Add a new MCP tool:</strong> create a function in <code>agents/tools/</code>, decorate it with <code>@mcp_tool</code>, export it in <code>agents/tools/__init__.py</code>, and import/call it from the graph node that needs it.</li>
+        <li><strong>Add a new pipeline step:</strong> add a node function in <code>lgflow.py</code>, register it in <code>build_graph()</code>, and connect it with <code>builder.add_edge()</code>.</li>
+        <li><strong>Add a new A2A agent:</strong> extend <code>GoogleADKAgent</code> or use <code>FunctionA2AAgent</code>, then register it in <code>agents/bootstrap.py</code> or <code>lgflow.py</code>.</li>
+        <li><strong>Add UI behavior:</strong> update <code>ui/streamlit_app.py</code>. Remember that the UI reads report JSON from <code>outputs/reports/</code>.</li>
+      </ol>
+      <div class="callout">
+        <strong>Serialization rule:</strong> remote MCP tools must receive JSON-serializable inputs and return JSON-serializable outputs. Keep callback-based features, such as file watching, local.
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>19. Common Troubleshooting</h2>
+      <table>
+        <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+        <tr><td>No invoices in UI</td><td>No JSON reports exist yet.</td><td>Start the stack and place a supported invoice in <code>data/incoming/</code>.</td></tr>
+        <tr><td>Business validation returns ERP errors</td><td>Mock ERP is not running or invoice PO/vendor does not match mock data.</td><td>Check <code>http://localhost:8000</code>, <code>ERP_BASE_URL</code>, and mock JSON data.</td></tr>
+        <tr><td>MCP remote call fails then continues</td><td>MCP server unavailable or tool arguments are not serializable.</td><td>Check <code>http://localhost:8100/health</code>. Local fallback is expected for many development runs.</td></tr>
+        <tr><td>Structuring/reporting/RAG model errors</td><td>Bedrock credentials or model access missing.</td><td>Configure AWS credentials and Bedrock model access. Reporting has a deterministic fallback; structuring and RAG need model/embedding access.</td></tr>
+        <tr><td>Vector store not found</td><td>No invoice has been indexed yet.</td><td>Process an invoice successfully before using Q&amp;A.</td></tr>
+        <tr><td>Watcher does not trigger</td><td>Wrong folder or unsupported extension.</td><td>Use <code>data/incoming/</code> and extensions <code>.pdf</code>, <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, or <code>.docx</code>.</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>20. Quick Mental Model</h2>
+      <p>Think of the system as a stateful conveyor:</p>
+      <pre><code>Watcher notices invoice
+  -> LangGraph creates InvoiceState
+  -> MCP tools mutate the state
+  -> A2A agents handle watcher, ERP validation, and RAG
+  -> validation_report decides approve/manual review/reject
+  -> reports are saved
+  -> invoice is indexed
+  -> Streamlit lets humans review and ask questions</code></pre>
+      <p>A new developer can start with <code>lgflow.py</code>, then read the tool wrappers in <code>agents/tools/</code>, then the domain agents they call. That path mirrors the actual runtime flow.</p>
+    </section>
+  </div>
+</body>
+</html>
